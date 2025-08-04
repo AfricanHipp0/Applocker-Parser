@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>{{ title }}</h1>
+            <p>Generated on {{ timestamp }}</p>
+        </div>
+        
+        <div class="grid grid-4">
+            <div class="card">
+                <div class="stat-number" id="total-rules">{{ total_rules }}</div>
+                <div class="stat-label">Total Rules</div>
+            </div>
+            <div class="card">
+                <div class="stat-number" id="allow-rules">{{ allow_rules }}</div>
+                <div class="stat-label">Allow Rules</div>
+            </div>
+            <div class="card">
+                <div class="stat-number" id="deny-rules">{{ deny_rules }}</div>
+                <div class="stat-label">Deny Rules</div>
+            </div>
+            <div class="card">
+                <div class="stat-number" id="visible-rules">{{ total_rules }}</div>
+                <div class="stat-label">Visible Rules</div>
+            </div>
+        </div>
+        
+        <div class="grid grid-2">
+            <div class="card enforcement-card">
+                <div class="enforcement-title">Executable Rules</div>
+                <span class="badge {{ enforcement.Exe }}">{{ enforcement.Exe }}</span>
+            </div>
+            <div class="card enforcement-card">
+                <div class="enforcement-title">Windows Installer Rules</div>
+                <span class="badge {{ enforcement.Msi }}">{{ enforcement.Msi }}</span>
+            </div>
+            <div class="card enforcement-card">
+                <div class="enforcement-title">Script Rules</div>
+                <span class="badge {{ enforcement.Script }}">{{ enforcement.Script }}</span>
+            </div>
+            <div class="card enforcement-card">
+                <div class="enforcement-title">DLL Rules</div>
+                <span class="badge {{ enforcement.Dll }}">{{ enforcement.Dll }}</span>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <div class="controls-title">Filters & Search</div>
+            <div class="grid grid-5">
+                <div class="filter-group">
+                    <label class="filter-label" for="rule-type-filter">Rule Type</label>
+                    <select class="filter-select" id="rule-type-filter">
+                        <option value="">All Types</option>
+                        <option value="Exe">Executable</option>
+                        <option value="Msi">Windows Installer</option>
+                        <option value="Script">Script</option>
+                        <option value="Dll">DLL</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label" for="rule-subtype-filter">Rule Subtype</label>
+                    <select class="filter-select" id="rule-subtype-filter">
+                        <option value="">All Subtypes</option>
+                        <option value="Path">Path</option>
+                        <option value="Publisher">Publisher</option>
+                        <option value="Hash">Hash</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label" for="action-filter">Action</label>
+                    <select class="filter-select" id="action-filter">
+                        <option value="">All Actions</option>
+                        <option value="Allow">Allow</option>
+                        <option value="Deny">Deny</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label" for="sid-filter">Security ID</label>
+                    <select class="filter-select" id="sid-filter">
+                        <option value="">All SIDs</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label" for="search-filter">Search</label>
+                    <input type="text" class="filter-input" id="search-filter" placeholder="Search rules, descriptions, paths...">
+                </div>
+            </div>
+        </div>
+        
+        <div class="table-section">
+            <div class="table-header">
+                <div class="table-title">AppLocker Rules</div>
+            </div>
+            <div class="table-wrapper">
+                <table class="table">
+                    <thead>
+                        <tr><th>Rule Type</th><th>Name</th><th>Action</th><th>Risk Level</th></tr>
+                    </thead>
+                    <tbody id="rules-tbody"></tbody>
+                </table>
+            </div>
+            <div id="no-results" class="no-results" style="display: none;">
+                <div class="no-results-icon">🔍</div>
+                <p>No rules match the current filters.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="rule-modal" class="modal-overlay" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-title" id="modal-rule-name">Rule Details</div>
+                <div class="modal-subtitle" id="modal-rule-type">Rule Type</div>
+                <button class="modal-close" onclick="closeModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="rule-description">
+                    <div class="section-title">📋 Rule Description</div>
+                    <div id="detail-description"></div>
+                </div>
+                
+                <div class="detail-grid">
+                    <div class="detail-section">
+                        <div class="section-title">ℹ️ Basic Information</div>
+                        <div class="detail-item">
+                            <span class="detail-label">Rule Name</span>
+                            <div class="detail-value" id="detail-name"></div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Rule Type</span>
+                            <div class="detail-value" id="detail-type"></div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Rule Subtype</span>
+                            <div class="detail-value" id="detail-subtype"></div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Action</span>
+                            <div class="detail-value" id="detail-action"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="detail-section">
+                        <div class="section-title">🔒 Security Information</div>
+                        <div class="detail-item">
+                            <span class="detail-label">User/Group SID</span>
+                            <div class="detail-value monospace no-truncate" id="detail-sid"></div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Risk Level</span>
+                            <div class="detail-value no-truncate" id="detail-risk"></div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Rule ID</span>
+                            <div class="detail-value monospace no-truncate" id="detail-id"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="detail-section full-width">
+                        <div class="section-title">⚙️ Rule Conditions</div>
+                        <div class="detail-item">
+                            <span class="detail-label">File Path</span>
+                            <div class="detail-value monospace allow-wrap" id="detail-path"></div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Publisher</span>
+                            <div class="detail-value allow-wrap" id="detail-publisher"></div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Product Name</span>
+                            <div class="detail-value allow-wrap" id="detail-product"></div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Binary Name</span>
+                            <div class="detail-value allow-wrap" id="detail-binary"></div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Hash/Version</span>
+                            <div class="detail-value monospace allow-wrap" id="detail-hash"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="xml-section">
+                    <div class="xml-header">
+                        <div class="xml-title">📄 Raw XML Policy</div>
+                        <button class="copy-btn" onclick="copyXmlToClipboard()">
+                            <span>📋</span><span>Copy XML</span>
+                        </button>
+                    </div>
+                    <div class="xml-container">
+                        <pre class="xml-content" id="detail-raw-xml"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const rulesData = {{ rules_json }};
+        let filteredRules = rulesData;
+
+        function formatXml(xml) {
+            if (!xml) return 'Raw XML not available';
+            try {
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(xml, "application/xml");
+                if (xmlDoc.getElementsByTagName("parsererror").length > 0) return xml;
+                return formatXmlString(new XMLSerializer().serializeToString(xmlDoc));
+            } catch (e) { return xml; }
+        }
+
+        function formatXmlString(xml) {
+            let formatted = '', indent = '';
+            const tab = '  ';
+            xml.split(/>\s*</).forEach((node, index) => {
+                if (index !== 0) formatted += '\n';
+                if (node.match(/^\/\w/)) {
+                    indent = indent.substring(tab.length);
+                    formatted += indent + '<' + node + '>';
+                } else if (node.match(/^[^\/].*[^\/]$/)) {
+                    formatted += indent + '<' + node + '>';
+                    indent += tab;
+                } else {
+                    formatted += indent + '<' + node + '>';
+                }
+            });
+            return formatted;
+        }
+
+        function showRuleDetails(rule) {
+            document.getElementById('modal-rule-name').textContent = rule.name || 'Unknown Rule';
+            document.getElementById('modal-rule-type').textContent = `${rule.type} - ${rule.subtype} Rule`;
+            
+            document.getElementById('detail-name').textContent = rule.name || 'N/A';
+            document.getElementById('detail-type').textContent = rule.type || 'N/A';
+            document.getElementById('detail-subtype').textContent = rule.subtype || 'N/A';
+            
+            const actionElement = document.getElementById('detail-action');
+            actionElement.textContent = rule.action || 'N/A';
+            actionElement.className = `detail-value ${rule.action === 'Allow' ? 'action-allow' : rule.action === 'Deny' ? 'action-deny' : ''}`;
+            
+            document.getElementById('detail-sid').textContent = rule.sid || 'N/A';
+            document.getElementById('detail-id').textContent = rule.id || 'N/A';
+            
+            const riskElement = document.getElementById('detail-risk');
+            if (rule.risk === 'INVESTIGATE') {
+                riskElement.innerHTML = '🔍 INVESTIGATE (Everyone Group + Allow Rule)';
+                riskElement.className = 'detail-value risk-warning';
+            } else if(rule.risk === 'NEUTRAL'){
+                riskElement.innerHTML = '⚠️ Neutral'
+                riskElement.className = 'detail-value neutral-warning';
+            }
+            else{
+                riskElement.innerHTML = '✅ Safe';
+                riskElement.className = 'detail-value risk-safe';
+            }
+            
+            document.getElementById('detail-path').textContent = rule.path || 'N/A';
+            document.getElementById('detail-publisher').textContent = rule.publisher || 'N/A';
+            document.getElementById('detail-product').textContent = rule.product || 'N/A';
+            document.getElementById('detail-binary').textContent = rule.binary || 'N/A';
+            document.getElementById('detail-hash').textContent = rule.hash || 'N/A';
+            document.getElementById('detail-raw-xml').textContent = formatXml(rule.raw_xml);
+            
+            generateRuleDescription(rule);
+            document.getElementById('rule-modal').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function generateRuleDescription(rule) {
+            let description = '';
+            
+            if (rule.description && rule.description !== 'No description provided' && rule.description !== 'N/A') {
+                description += `<div style="background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); border-left: 4px solid #3b82f6; padding: 1rem; margin-bottom: 1.5rem; border-radius: 8px;">`;
+                description += `<strong>Rule Description:</strong><br>${rule.description}</div>`;
+            }
+            
+            description += `This is a <strong>${rule.type}</strong> rule of type <strong>${rule.subtype}</strong> that will <strong>${rule.action.toLowerCase()}</strong> execution. `;
+            
+            if (rule.subtype === 'Path') {
+                description += `The rule applies to files located at: <code style="background: #f1f5f9; padding: 0.25rem 0.5rem; border-radius: 4px; font-family: monospace;">${rule.path}</code>. `;
+                if (rule.path.includes('*')) description += 'This path contains wildcards, meaning it will match multiple files or directories. ';
+            } else if (rule.subtype === 'Publisher') {
+                description += `The rule applies to files signed by publisher <strong>${rule.publisher}</strong>`;
+                if (rule.product !== 'N/A' && rule.product !== 'Unknown') description += ` for product <strong>${rule.product}</strong>`;
+                if (rule.binary !== 'N/A' && rule.binary !== 'Unknown') description += ` with binary name <strong>${rule.binary}</strong>`;
+                description += '. ';
+            } else if (rule.subtype === 'Hash') {
+                description += `The rule applies to a specific file identified by its hash: <code style="background: #f1f5f9; padding: 0.25rem 0.5rem; border-radius: 4px; font-family: monospace;">${rule.hash}</code>. This provides the highest level of specificity as it targets an exact file. `;
+            }
+            
+            if (rule.sid === 'S-1-1-0') {
+                if (rule.action === 'Allow') {
+                    description += '<br><br><div style="background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%); padding: 1rem; border-radius: 8px;"><strong>SECURITY RISK:</strong> This rule applies to the "Everyone" group (S-1-1-0) and <strong>allows</strong> execution for all users on the system. This poses a significant security risk and should be investigated immediately.</div>';
+                } else {
+                    description += '<br><br><div style="background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%); padding: 1rem; border-radius: 8px;"><strong>Secure Configuration:</strong> This rule applies to the "Everyone" group (S-1-1-0) and <strong>denies</strong> execution for all users. This is a secure configuration that provides broad protection.</div>';
+                }
+            } else if (rule.sid === 'S-1-5-32-544') {
+                description += '<br><br><strong>ℹ️ SID Note:</strong> This rule applies to the "Administrators" group (S-1-5-32-544). ';
+            } else if (rule.sid === 'S-1-5-32-545') {
+                description += '<br><br><strong>ℹ️ SID Note:</strong> This rule applies to the "Users" group (S-1-5-32-545). ';
+            } else if (rule.sid !== 'N/A' && rule.sid !== 'Unknown') {
+                description += `<br><br><strong>ℹ️ SID Note:</strong> This rule applies to the security identifier: ${rule.sid}. `;
+            }
+            
+            const typeDescriptions = {
+                'Exe': 'This rule applies to executable files (.exe, .com, .scr, .bat, .cmd, .ps1, etc.).',
+                'Msi': 'This rule applies to Windows Installer packages (.msi, .msp, .mst).',
+                'Script': 'This rule applies to script files (.ps1, .bat, .cmd, .vbs, .js, etc.).',
+                'Dll': 'This rule applies to dynamic link library files (.dll, .ocx).'
+            };
+            
+            if (typeDescriptions[rule.type]) {
+                description += `<br><br><strong>Rule Type:</strong> ${typeDescriptions[rule.type]}`;
+            }
+            
+            document.getElementById('detail-description').innerHTML = description;
+        }
+
+        function closeModal(event) {
+            if (!event || event.target === event.currentTarget || event.type === 'click') {
+                document.getElementById('rule-modal').style.display = 'none';
+                document.body.style.overflow = 'auto';
+            }
+        }
+
+        function copyXmlToClipboard() {
+            const xmlContent = document.getElementById('detail-raw-xml').textContent;
+            const copyBtn = document.querySelector('.copy-btn');
+            const copyText = copyBtn.querySelector('span:last-child');
+            
+            navigator.clipboard.writeText(xmlContent).then(() => {
+                const originalText = copyText.textContent;
+                copyText.textContent = 'Copied!';
+                copyBtn.classList.add('copied');
+                setTimeout(() => {
+                    copyText.textContent = originalText;
+                    copyBtn.classList.remove('copied');
+                }, 2000);
+            }).catch(() => {
+                const textArea = document.createElement('textarea');
+                textArea.value = xmlContent;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                
+                const originalText = copyText.textContent;
+                copyText.textContent = 'Copied!';
+                copyBtn.classList.add('copied');
+                setTimeout(() => {
+                    copyText.textContent = originalText;
+                    copyBtn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        function populateSidFilter() {
+            const sidFilter = document.getElementById('sid-filter');
+            const uniqueSids = [...new Set(rulesData.map(rule => rule.sid))].sort();
+            sidFilter.innerHTML = '<option value="">All SIDs</option>';
+            uniqueSids.forEach(sid => {
+                if (sid !== 'Unknown' && sid !== 'N/A') {
+                    const option = document.createElement('option');
+                    option.value = sid;
+                    option.textContent = sid;
+                    sidFilter.appendChild(option);
+                }
+            });
+        }
+
+        function updateStats() {
+            const stats = {
+                total: rulesData.length,
+                allow: rulesData.filter(rule => rule.action === 'Allow').length,
+                deny: rulesData.filter(rule => rule.action === 'Deny').length,
+                visible: filteredRules.length
+            };
+            document.getElementById('total-rules').textContent = stats.total;
+            document.getElementById('allow-rules').textContent = stats.allow;
+            document.getElementById('deny-rules').textContent = stats.deny;
+            document.getElementById('visible-rules').textContent = stats.visible;
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('rules-tbody');
+            const noResults = document.getElementById('no-results');
+            
+            if (filteredRules.length === 0) {
+                tbody.innerHTML = '';
+                noResults.style.display = 'block';
+                return;
+            }
+            
+            noResults.style.display = 'none';
+            tbody.innerHTML = filteredRules.map(rule => `
+                <tr class="rule-row" onclick="showRuleDetails(${JSON.stringify(rule).replace(/"/g, '&quot;')})">
+                    <td>
+                        <div class="rule-type-badge">
+                            <span>${rule.type}</span>
+                            <span class="rule-subtype-badge">${rule.subtype}</span>
+                        </div>
+                    </td>
+                    <td><div class="rule-name" title="${rule.name}">${rule.name}</div></td>
+                    <td><span class="action-badge ${rule.action}">${rule.action}</span></td>
+                    <td><div class="risk-indicator">${rule.risk === 'INVESTIGATE' ? '🔍' : rule.risk === 'NEUTRAL' ? '⚠️' :'✅'}</div></td>
+                </tr>
+            `).join('');
+        }
+
+        function applyFilters() {
+            const filters = {
+                type: document.getElementById('rule-type-filter').value,
+                subtype: document.getElementById('rule-subtype-filter').value,
+                action: document.getElementById('action-filter').value,
+                sid: document.getElementById('sid-filter').value,
+                search: document.getElementById('search-filter').value.toLowerCase()
+            };
+
+            filteredRules = rulesData.filter(rule => {
+                return (!filters.type || rule.type === filters.type) &&
+                       (!filters.subtype || rule.subtype === filters.subtype) &&
+                       (!filters.action || rule.action === filters.action) &&
+                       (!filters.sid || rule.sid === filters.sid) &&
+                       (!filters.search || [rule.name, rule.path, rule.publisher, rule.product, rule.binary, rule.sid, rule.description, rule.id]
+                        .some(field => field.toLowerCase().includes(filters.search)));
+            });
+
+            renderTable();
+            updateStats();
+        }
+        ['rule-type-filter', 'rule-subtype-filter', 'action-filter', 'sid-filter'].forEach(id => {
+            document.getElementById(id).addEventListener('change', applyFilters);
+        });
+        document.getElementById('search-filter').addEventListener('input', applyFilters);
+        document.addEventListener('keydown', e => e.key === 'Escape' && closeModal());
+
+        console.log('Loading', rulesData.length, 'rules');
+        populateSidFilter();
+        updateStats();
+        renderTable();
+    </script>
+</body>
+</html>
